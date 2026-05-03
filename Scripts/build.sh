@@ -20,10 +20,22 @@ BUILD_DIR="$ROOT/build"
 DERIVED="$ROOT/build/DerivedData"
 DEVELOPER_ID="${DEVELOPER_ID:--}"
 
+# Auto-derive TEAM_ID from the selected identity when it's not set explicitly.
+# TEAM_ID is a 10-char alphanumeric string in parentheses at the end of the
+# Developer ID Application common name.
+if [ -z "${TEAM_ID:-}" ] && [ "$DEVELOPER_ID" != "-" ]; then
+    TEAM_ID=$(echo "$DEVELOPER_ID" | sed -nE 's/.*\(([0-9A-Z]{10})\).*/\1/p')
+fi
+export TEAM_ID="${TEAM_ID:-}"
+
 if [ "$DEVELOPER_ID" = "-" ]; then
     echo "!! WARNING: ad-hoc signing (DEVELOPER_ID unset)."
-    echo "!! The driver will not load in coreaudiod on macOS 14+."
-    echo "!! Set DEVELOPER_ID=\"Developer ID Application: ... (TEAMID)\" for a real build."
+    echo "!! The driver WILL NOT LOAD in coreaudiod on macOS 14+."
+    echo "!! For a real build:"
+    echo "!!   ./Scripts/agent_check_signing.sh   # diagnoses what you have"
+    echo "!!   export DEVELOPER_ID=\"Developer ID Application: Name (TEAMID)\""
+    echo "!!   export TEAM_ID=TEAMID              # optional; derived from cert CN if unset"
+    echo "!!   ./Scripts/build.sh"
     echo
 fi
 
@@ -43,6 +55,7 @@ xcodebuild \
     -destination 'generic/platform=macOS' \
     CODE_SIGN_IDENTITY="$DEVELOPER_ID" \
     CODE_SIGN_STYLE=Manual \
+    DEVELOPMENT_TEAM="$TEAM_ID" \
     OTHER_CODE_SIGN_FLAGS="--timestamp" \
     build \
     | tail -40
