@@ -1,0 +1,33 @@
+# macOS
+.DS_Store
+
+# Build artefacts
+build/
+DerivedData/
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
+xcuserdata/
+
+# Xcode & xcodegen regenerable output
+Chorus.xcodeproj/
+
+# Logs / crash reports
+*.log
+*.crash
+
+# Swift / Xcode noise
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Homebrew / local env
+.env
+.env.local
+
+# Notarization artefacts (signed DMGs live in build/, already ignored)
+*.zip
+
+# Editor noise
+.vscode/
+.idea/

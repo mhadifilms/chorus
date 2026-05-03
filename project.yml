@@ -1,0 +1,136 @@
+# project.yml — fed to `xcodegen generate`.
+#
+# The agent regenerates Chorus.xcodeproj from this file. Edit project.yml,
+# never the .xcodeproj directly.
+
+name: Chorus
+
+options:
+  bundleIdPrefix: so.sync.Chorus
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    ARCHS: "$(ARCHS_STANDARD)"
+    ONLY_ACTIVE_ARCH: NO
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    CLANG_CXX_LANGUAGE_STANDARD: "c++17"
+    CLANG_CXX_LIBRARY: "libc++"
+    DEVELOPMENT_TEAM: ${TEAM_ID}
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "Developer ID Application"
+
+targets:
+
+  Chorus:
+    type: application
+    platform: macOS
+    sources:
+      - path: Chorus
+      - path: Shared
+    info:
+      path: Chorus/Info.plist
+      properties:
+        LSUIElement: true
+        CFBundleName: Chorus
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        NSHumanReadableCopyright: "Apache 2.0"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: so.sync.Chorus
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_ENTITLEMENTS: Chorus/Chorus.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: Chorus/Chorus-Bridging-Header.h
+    entitlements:
+      path: Chorus/Chorus.entitlements
+      properties:
+        com.apple.security.app-sandbox: false
+        com.apple.security.device.audio-input: false
+    dependencies:
+      - sdk: CoreAudio.framework
+      - sdk: AudioToolbox.framework
+      - sdk: IOBluetooth.framework
+      - sdk: AppKit.framework
+      - sdk: SwiftUI.framework
+      - sdk: Combine.framework
+
+  ChorusAudioDriver:
+    type: bundle
+    platform: macOS
+    sources:
+      - path: ChorusAudioDriver
+      - path: Shared
+    info:
+      path: ChorusAudioDriver/Info.plist
+    settings:
+      base:
+        PRODUCT_NAME: ChorusAudio
+        PRODUCT_BUNDLE_IDENTIFIER: so.sync.Chorus.audiodriver
+        WRAPPER_EXTENSION: driver
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        DEFINES_MODULE: NO
+    dependencies:
+      - sdk: CoreAudio.framework
+      - sdk: AudioToolbox.framework
+      - sdk: CoreFoundation.framework
+
+  DriverTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/DriverTests
+      - path: ChorusAudioDriver
+        excludes:
+          - "Plugin.cpp"
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: so.sync.Chorus.driver-tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - sdk: CoreAudio.framework
+      - sdk: AudioToolbox.framework
+
+  AppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/AppTests
+    dependencies:
+      - target: Chorus
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: so.sync.Chorus.app-tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Chorus:
+    build:
+      targets:
+        Chorus: all
+        ChorusAudioDriver: all
+    test:
+      targets:
+        - DriverTests
+        - AppTests
+  DriverTests:
+    build:
+      targets:
+        DriverTests: test
+    test:
+      targets:
+        - DriverTests
+  AppTests:
+    build:
+      targets:
+        AppTests: test
+    test:
+      targets:
+        - AppTests
