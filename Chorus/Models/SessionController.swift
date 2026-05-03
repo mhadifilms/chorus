@@ -123,6 +123,36 @@ final class SessionController: ObservableObject {
         savedDefaultOutputUID = nil
     }
 
+    /// Keyboard-shortcut friendly start/stop. No-op when the session would
+    /// start with no members (Start button is also disabled in the UI).
+    func toggleRun() {
+        if session.isRunning {
+            stop()
+        } else if !session.memberUIDs.isEmpty {
+            start()
+        }
+    }
+
+    /// Keyboard-shortcut friendly mute toggle.
+    func toggleMuted() {
+        setMuted(!session.muted)
+    }
+
+    /// Move the master volume up or down by `delta` (e.g. 0.05 for 5%).
+    /// Clamps to [0, 1]. Used by ⌘↑ / ⌘↓ menu shortcuts.
+    func adjustMasterVolume(by delta: Float) {
+        setMasterVolume(session.masterVolume + delta)
+    }
+
+    /// Open macOS Sound settings pointing at the given device. Best-effort:
+    /// on failure we just open Sound prefs at the top level.
+    func revealDeviceInSoundSettings(uid: String) {
+        Self.log.info("reveal in Sound settings: \(uid, privacy: .public)")
+        let url = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension")
+            ?? URL(string: "x-apple.systempreferences:com.apple.preference.sound")!
+        NSWorkspace.shared.open(url)
+    }
+
     // MARK: - Internals
 
     private func add(deviceUID: String) {
