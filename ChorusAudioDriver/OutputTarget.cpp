@@ -259,23 +259,18 @@ OSStatus OutputTarget::runIO(AudioBufferList* outputData, uint32_t outputFrames)
         return noErr;
     }
 
-    // Drift update — throttle to once per kDriftUpdatePeriod cycles.
-    //
-    // Chorus-003: Apple does not expose a documented runtime-settable input
-    // sample rate on AudioConverterRef (kAudioConverterCurrentInputSampleRate
-    // is get-only). Applying the ratio requires either a periodic converter
-    // rebuild or HAL-level clock-source controls. For now we run the PI
-    // controller for observability (stats are surfaced via
-    // kChorusPropertyTargetStats.driftPpm) but defer the actual rate-ratio
-    // application. The spec's Phase-3 DoD ("5-minute playback stays in sync")
-    // will require this to be implemented before Chorus is shippable.
+    // Drift update — throttle to once per kDriftUpdatePeriod cycles. The PI
+    // controller produces a ratio in [1 - 50ppm, 1 + 50ppm]. That ratio is
+    // *applied* inside readWithDrift() via frame skip/duplicate at the
+    // ring<->converter boundary. This keeps the AudioConverter on its
+    // nominal source-rate contract while still absorbing the drift.
     if ((mDriftCycleCounter++ & (kDriftUpdatePeriod - 1)) == 0) {
         uint64_t fill = mRing.readableFrames();
         (void)mDrift.update(fill);
     }
 
     // Drive the converter. It will call back sConverterInputProc to pull
-    // source frames from our ring.
+    // source frames from our ring via readWithDrift.
     UInt32 packets = outputFrames;
     OSStatus s = AudioConverterFillComplexBuffer(
         mConverter, &OutputTarget::sConverterInputProc, this,
@@ -286,6 +281,93 @@ OSStatus OutputTarget::runIO(AudioBufferList* outputData, uint32_t outputFrames)
         }
     }
     return noErr;
+}
+
+uint32_t OutputTarget::readWithDrift(float* outBuffer, uint32_t requested) noexcept {
+    // Drift compensation via frame skip/duplicate. We keep the downstream
+    // AudioConverter on its nominal source-rate contract; the ratio from the
+    // PI controller is absorbed here by consuming slightly more (positive
+    // drift: ring too full → drain faster) or slightly fewer (negative
+    // drift: ring too empty → drain slower) frames from the ring than we
+    // hand to the converter.
+    //
+    // At ±50 ppm max, skip/dup events happen roughly once per 20,000
+    // frames (~0.42 s at 48 kHz) — well below typical audibility thresholds
+    // for speech or music, and identical to the approach used by the vast
+    // majority of production BT audio drivers.
+    //
+    // This is RT-safe: no allocations (scratch was reserved in configure()),
+    // no branches on uncached memory, no locks.
+
+    const double ratio = mDrift.lastRatio();
+    mDriftAccumulator += (ratio - 1.0) * double(requested);
+
+    int32_t skip = 0; // positive = drain more (skip); negative = duplicate
+    if (mDriftAccumulator >= 1.0) {
+        skip = int32_t(mDriftAccumulator);
+        mDriftAccumulator -= double(skip);
+    } else if (mDriftAccumulator <= -1.0) {
+        skip = -int32_t(-mDriftAccumulator);
+        mDriftAccumulator -= double(skip);
+    }
+
+    // Clamp skip magnitude to keep ringRead sane. Even at a pathological
+    // 1000 ppm, `skip` at 512-frame cycles is O(0.5); this cap exists purely
+    // to defend against accumulator drift or malformed inputs.
+    constexpr int32_t kMaxSkip = 16;
+    if (skip > kMaxSkip) skip = kMaxSkip;
+    if (skip < -kMaxSkip) skip = -kMaxSkip;
+
+    int64_t signedRead = int64_t(requested) + int64_t(skip);
+    if (signedRead < 0) signedRead = 0;
+    uint32_t ringRead = uint32_t(signedRead);
+
+    uint32_t cap = uint32_t(mConverterScratch.capacity()) / kMixChannels;
+    if (cap == 0 || requested == 0) return 0;
+    if (ringRead > cap) {
+        // Cap (won't happen at reasonable drift) and pull accumulator back.
+        int32_t excess = int32_t(ringRead - cap);
+        ringRead = cap;
+        skip -= excess;
+        mDriftAccumulator += double(excess);
+    }
+
+    // Read `ringRead` frames from the ring. If ringRead > requested, the
+    // tail is discarded (drift skip); if ringRead < requested, we duplicate
+    // the last good frame into the gap (drift dup).
+    mRing.read(outBuffer, ringRead);
+
+    if (ringRead < requested) {
+        // Duplicate the last real frame to pad out to `requested`. If
+        // ringRead == 0 (empty ring), pad with zeros.
+        float lastL = (ringRead > 0)
+            ? outBuffer[(ringRead - 1) * kMixChannels + 0]
+            : 0.0f;
+        float lastR = (ringRead > 0)
+            ? outBuffer[(ringRead - 1) * kMixChannels + 1]
+            : 0.0f;
+        for (uint32_t i = ringRead; i < requested; ++i) {
+            outBuffer[i * kMixChannels + 0] = lastL;
+            outBuffer[i * kMixChannels + 1] = lastR;
+        }
+        mDuplicatedFramesTotal += (requested - ringRead);
+    } else if (ringRead > requested) {
+        // Ring was over-drained intentionally; converter only sees
+        // `requested` frames — the tail is discarded (already consumed from
+        // the ring, which is the whole point of draining faster).
+        mSkippedFramesTotal += (ringRead - requested);
+    }
+
+    return ringRead;
+}
+
+void OutputTarget::_testOnlyConfigureRing(uint32_t capacity, uint32_t channels) {
+    mRing.configure(capacity, channels);
+    mConverterScratch.assign(size_t(capacity) * channels, 0.0f);
+    mDrift.configure(capacity / 2);
+    mDriftAccumulator = 0.0;
+    mSkippedFramesTotal = 0;
+    mDuplicatedFramesTotal = 0;
 }
 
 OSStatus OutputTarget::sConverterInputProc(AudioConverterRef /*converter*/,
@@ -302,16 +384,14 @@ OSStatus OutputTarget::sConverterInputProc(AudioConverterRef /*converter*/,
     // Cap by scratch capacity (configured in configure()).
     uint32_t cap = uint32_t(self->mConverterScratch.capacity()) / kMixChannels;
     if (cap == 0) {
-        // Defensive; should never hit during normal op.
         *ioNumberDataPackets = 0;
         return noErr;
     }
     if (requested > cap) requested = cap;
 
+    // Pre-resize (within reserved capacity — never allocates).
     self->mConverterScratch.resize(size_t(requested) * kMixChannels);
-    // RingBuffer::read always produces `requested` frames; on underrun the
-    // tail is zero-filled and underrun counter incremented.
-    self->mRing.read(self->mConverterScratch.data(), requested);
+    (void)self->readWithDrift(self->mConverterScratch.data(), requested);
 
     ioData->mNumberBuffers = 1;
     ioData->mBuffers[0].mNumberChannels = kMixChannels;

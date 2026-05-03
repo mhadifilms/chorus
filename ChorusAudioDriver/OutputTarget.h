@@ -71,6 +71,21 @@ public:
     double   driftPpm() const noexcept { return mDrift.ppm(); }
     const std::string& lastError() const noexcept { return mLastError; }
 
+    // Counters useful for both telemetry and unit tests.
+    uint64_t skippedFrames() const noexcept { return mSkippedFramesTotal; }
+    uint64_t duplicatedFrames() const noexcept { return mDuplicatedFramesTotal; }
+
+    // Test-visible drift-aware input pull. Reads from mRing into `outBuffer`
+    // (sized `requested` frames), absorbing the current drift ratio by
+    // skipping or duplicating frames as needed. Returns the number of frames
+    // actually drained from the ring for this cycle (i.e. requested + skipAdj).
+    //
+    // Exposed for DriftCompensatorTests / integration tests; production code
+    // reaches it via sConverterInputProc, which is the AudioConverter callback
+    // trampoline. The function is RT-safe: no allocations (scratch is
+    // pre-reserved), no locks.
+    uint32_t readWithDrift(float* outBuffer, uint32_t requested) noexcept;
+
 private:
     static OSStatus sIOProc(AudioObjectID device,
                             const AudioTimeStamp* now,
@@ -93,6 +108,16 @@ private:
     bool queryDeviceFormat();
     bool buildConverter();
 
+public:
+    // Test-only: let DriftCompensatorTests preload the ring with synthetic
+    // input and the drift state with a target ratio, so they can drive
+    // readWithDrift() directly. Production code must not call this.
+    void _testOnlyConfigureRing(uint32_t capacity, uint32_t channels);
+    RingBuffer& _testOnlyRing() noexcept { return mRing; }
+    DriftCompensator& _testOnlyDrift() noexcept { return mDrift; }
+    void _testOnlySetSourceRate(double rate) noexcept { mSourceFormat.sampleRate = rate; }
+private:
+
     std::string mUID;
     std::string mLastError;
     AudioObjectID mDeviceID{kAudioObjectUnknown};
@@ -112,6 +137,14 @@ private:
     std::vector<float> mConverterScratch;
     // Drift update throttling.
     uint64_t mDriftCycleCounter = 0;
+    // Drift accumulator. Each converter input cycle accumulates (ratio - 1)
+    // * frames; when |accumulator| crosses 1, we drop/duplicate a frame at
+    // the ring<->converter boundary (see sConverterInputProc). See Phase 3
+    // implementation note in OutputTarget.cpp.
+    double mDriftAccumulator = 0.0;
+    // Counters (for tests and stats).
+    uint64_t mSkippedFramesTotal = 0;
+    uint64_t mDuplicatedFramesTotal = 0;
 };
 
 } // namespace chorus
