@@ -14,6 +14,7 @@ import XCTest
 final class MockBluetoothMonitor: BluetoothMonitor {
     var result: BluetoothPresence = .unknown
     override func classify(uid: String) -> BluetoothPresence { return result }
+    override func pairedDeviceRecords() -> [PairedBluetoothDevice] { [] }
 }
 
 @MainActor

@@ -188,23 +188,38 @@ final class SessionController: ObservableObject {
 
     /// EC-01 / EC-03 / EC-07 handling. BluetoothMonitor.classify tells us
     /// whether the device is just disconnected (keep the UID) or fully
-    /// unpaired (drop the UID).
+    /// unpaired (drop the UID). FM-005 says the BT subsystem sometimes
+    /// hasn't updated when the audio side fires the disappear event, so we
+    /// invalidate the paired-device cache and re-classify after a short
+    /// settle delay before removing anything permanently.
     private func handleDisappeared(_ uids: [String]) {
+        // Fast pass: anything that classifies as .permanent right now is
+        // almost certainly gone (non-BT disconnect, or BT paired-list is
+        // already authoritative). For .temporary or .unknown we revisit
+        // after the settle delay so a stale paired list can't cause us to
+        // drop an AirPod the moment it pops out of your ear.
+        var pending: [String] = []
         for uid in uids {
-            let classification = bluetoothMonitor.classify(uid: uid)
-            switch classification {
-            case .temporary:
-                // EC-01: keep UID in memberUIDs; record pending reconnect so UI
-                // can dim the row.
-                continue
+            switch bluetoothMonitor.classify(uid: uid) {
             case .permanent:
-                // EC-03 / EC-07: unpaired or wired device disconnected for good.
                 session.memberUIDs.remove(uid)
-            case .unknown:
-                // Non-BT and not obviously permanent — treat conservatively
-                // and keep the UID. If the hardware is gone for good the user
-                // can remove it by clicking.
-                continue
+            case .temporary, .unknown:
+                pending.append(uid)
+            }
+        }
+        guard !pending.isEmpty else { return }
+
+        bluetoothMonitor.invalidateCache()
+        let delay = BluetoothMonitor.settleDelay
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, pending] in
+            guard let self else { return }
+            for uid in pending {
+                // Still absent after the delay?
+                if self.deviceMonitor.device(withUID: uid) != nil { continue }
+                if self.bluetoothMonitor.classify(uid: uid) == .permanent {
+                    self.session.memberUIDs.remove(uid)
+                    Self.log.info("EC-03 post-settle drop \(uid, privacy: .public)")
+                }
             }
         }
     }
