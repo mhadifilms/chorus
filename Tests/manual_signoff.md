@@ -4,6 +4,13 @@ Hardware-gated tests from `02_TASK_DETAILS.md §EDGE_CASES` that require
 physical devices or system-level events. Each line is initialed + dated by the
 user after a successful run.
 
+**Prerequisites**
+- SIP disabled (`csrutil status` → "disabled"). See README.
+- Driver installed with `sudo ./Scripts/install.sh`. Installer verifies
+  coreaudiod picked it up; if not, it points at the AMFI/SIP fix.
+- Chorus.app launched; menu-bar icon visible; popover shows
+  `Driver loaded` (no orange banner).
+
 | EC | Test | Initials | Date |
 |---|---|---|---|
 | EC-01 | AirPod removed from ear → audio continues on the surviving target. Returned AirPod re-joins within 1 s. | | |

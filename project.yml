@@ -21,9 +21,10 @@ settings:
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     CLANG_CXX_LANGUAGE_STANDARD: "c++17"
     CLANG_CXX_LIBRARY: "libc++"
-    DEVELOPMENT_TEAM: ${TEAM_ID}
+    # Ad-hoc local-dev signing. Loading the driver requires SIP disabled;
+    # see README. No Developer ID / notarization plumbing in this repo.
     CODE_SIGN_STYLE: Manual
-    CODE_SIGN_IDENTITY: "Developer ID Application"
+    CODE_SIGN_IDENTITY: "-"
 
 targets:
 
@@ -44,7 +45,9 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: so.sync.Chorus
-        ENABLE_HARDENED_RUNTIME: YES
+        # Hardened runtime is incompatible with ad-hoc signing; Xcode
+        # silently disables it either way, but we spell it out.
+        ENABLE_HARDENED_RUNTIME: NO
         CODE_SIGN_ENTITLEMENTS: Chorus/Chorus.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Chorus/Chorus-Bridging-Header.h
     entitlements:
@@ -74,7 +77,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: so.sync.Chorus.audiodriver
         WRAPPER_EXTENSION: driver
         GENERATE_INFOPLIST_FILE: NO
-        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_HARDENED_RUNTIME: NO
         DEFINES_MODULE: NO
     dependencies:
       - sdk: CoreAudio.framework

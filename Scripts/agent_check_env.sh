@@ -48,14 +48,13 @@ else
     miss "clang-format (brew install clang-format)"
 fi
 
-# Developer ID cert
-DEV_ID_COUNT=$(security find-identity -v -p codesigning 2>/dev/null \
-    | grep -c "Developer ID Application" || true)
-if [ "$DEV_ID_COUNT" -ge 1 ]; then
-    ok "Developer ID Application cert ($DEV_ID_COUNT found)"
-else
-    miss "Developer ID Application certificate (request from developer.apple.com)"
-fi
+# SIP status — the driver (ad-hoc signed) only loads with SIP disabled.
+SIP_STATUS=$(csrutil status 2>/dev/null | head -1)
+case "$SIP_STATUS" in
+    *disabled*) ok "SIP disabled (driver can load)" ;;
+    *enabled*)  miss "SIP is enabled — disable via Recovery + \`csrutil disable\` (see README). App tests still pass either way." ;;
+    *)          miss "Could not read SIP status (\`csrutil status\` failed)." ;;
+esac
 
 # uuidgen (for factory UUIDs)
 if command -v uuidgen >/dev/null 2>&1; then
