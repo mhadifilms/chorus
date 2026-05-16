@@ -1,9 +1,8 @@
 // Tests/AppTests/EdgeCaseTests.swift
 //
-// Per-EC tests from 02_TASK_DETAILS.md §EDGE_CASES. Some EC rows are exercised
-// by DriverTests (EC-04 drift, EC-05 rate conversion via RingBuffer) or by
-// DriverBridgeTests (EC-15, EC-12); this file covers the session-layer rows
-// that are purely model-level logic.
+// Session-layer edge-case tests. Some rows are exercised by DriverTests
+// (drift and rate conversion via RingBuffer) or by DriverBridgeTests; this file
+// covers the cases that are purely model-level logic.
 //
 // Hardware-gated rows (EC-09 sleep/wake, EC-11 media keys) are excluded; they
 // live in Tests/manual_signoff.md.

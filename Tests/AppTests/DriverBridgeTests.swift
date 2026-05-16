@@ -20,7 +20,7 @@ final class DriverBridgeTests: XCTestCase {
         XCTAssertTrue(bridge.isDriverLoaded)
     }
 
-    /// Phase 4 DoD: write, read back, verify.
+    /// Write, read back, verify.
     func testTargetsRoundtrip() {
         let before = bridge.currentTargets()
         defer { bridge.setTargets(before.map { tuple in

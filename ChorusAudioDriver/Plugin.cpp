@@ -1,8 +1,7 @@
 // ChorusAudioDriver/Plugin.cpp
 //
-// AudioServerPlugIn entry point + full vtable. Most members are thin
-// wrappers around VirtualDevice. See 02_TASK_DETAILS.md §VTABLE for the
-// per-method contract.
+// AudioServerPlugIn entry point + full vtable. Most members are thin wrappers
+// around VirtualDevice.
 
 #include "Plugin.h"
 #include "VirtualDevice.h"

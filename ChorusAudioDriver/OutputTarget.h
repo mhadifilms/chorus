@@ -139,8 +139,7 @@ private:
     uint64_t mDriftCycleCounter = 0;
     // Drift accumulator. Each converter input cycle accumulates (ratio - 1)
     // * frames; when |accumulator| crosses 1, we drop/duplicate a frame at
-    // the ring<->converter boundary (see sConverterInputProc). See Phase 3
-    // implementation note in OutputTarget.cpp.
+    // the ring<->converter boundary (see sConverterInputProc).
     double mDriftAccumulator = 0.0;
     // Counters (for tests and stats).
     uint64_t mSkippedFramesTotal = 0;

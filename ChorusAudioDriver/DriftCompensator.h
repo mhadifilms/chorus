@@ -5,8 +5,6 @@
 // AudioConverter's effective input sample rate to pull the clock toward the
 // target fill.
 //
-// See 02_TASK_DETAILS.md §DRIFT for the math derivation.
-//
 // Constants are tuned for a ~5 ms IOProc cycle at 48 kHz with an 8192-frame
 // ring. Retune if any of those change.
 

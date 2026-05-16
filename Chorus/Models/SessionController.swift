@@ -4,7 +4,7 @@
 // DriverBridge; exposes an ObservableObject wrapping a Session; reconciles
 // the session to the driver on every change.
 //
-// Edge cases are handled here (see 02_TASK_DETAILS.md §EDGE_CASES):
+// Edge cases handled here:
 //   EC-01/02/07: devices-changed listener + BT classify + debounced re-add
 //   EC-03:       permanent removal clears memberUIDs
 //   EC-06:       HFP mode (rate < 22050) suppresses target re-add with message

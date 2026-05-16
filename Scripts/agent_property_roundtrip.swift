@@ -1,7 +1,7 @@
 #!/usr/bin/env swift
 // Scripts/agent_property_roundtrip.swift
 //
-// Phase 4 DoD helper. Requires the Chorus driver to be installed.
+// Manual driver property roundtrip helper. Requires the Chorus driver to be installed.
 // Reads kChorusPropertyTopologyVersion, writes a minimal target list,
 // reads again, and prints "topology before set: N, after set: M".
 

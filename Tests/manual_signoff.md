@@ -1,13 +1,11 @@
 # Manual Signoff
 
-Hardware-gated tests from `02_TASK_DETAILS.md §EDGE_CASES` that require
-physical devices or system-level events. Each line is initialed + dated by the
-user after a successful run.
+Hardware-gated checks that require physical devices or system-level events.
+Each line is initialed + dated after a successful run.
 
 **Prerequisites**
-- SIP disabled (`csrutil status` → "disabled"). See README.
 - Driver installed with `sudo ./Scripts/install.sh`. Installer verifies
-  coreaudiod picked it up; if not, it points at the AMFI/SIP fix.
+  coreaudiod picked it up; if not, inspect the signing and coreaudiod logs.
 - Chorus.app launched; menu-bar icon visible; popover shows
   `Driver loaded` (no orange banner).
 
@@ -24,5 +22,4 @@ user after a successful run.
 
 Notes:
 
-- The user runs these manually after Phase 5 or Phase 6 is otherwise green.
 - Leave the initials column blank when not applicable (missing hardware). Explain in a comment.

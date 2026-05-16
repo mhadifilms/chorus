@@ -8,7 +8,7 @@
 #   4. Uninstall
 #
 # Exits 0 if all OK. Non-zero with a clear failure message otherwise.
-# Used to verify Phase 1 DoD.
+# Manual smoke test for the installed driver.
 #
 set -e
 
@@ -36,7 +36,6 @@ echo "==> Checking device visibility..."
 if ! system_profiler SPAudioDataType | grep -q "Chorus"; then
     echo "FAIL: Chorus device not visible in system_profiler output"
     echo "Run: log show --predicate 'process == \"coreaudiod\"' --last 2m"
-    echo "See FM-001 in 03_FAILURE_MODES.md"
     exit 2
 fi
 echo "  ok: Chorus device visible"
