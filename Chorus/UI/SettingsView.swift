@@ -23,6 +23,8 @@ struct SettingsView: View {
                 .tag(SettingsTab.about)
         }
         .frame(width: 480, height: 340)
+        .onAppear { ChorusAppActivation.shared.windowDidOpen() }
+        .onDisappear { ChorusAppActivation.shared.windowDidClose() }
     }
 
     private enum SettingsTab: Hashable { case general, advanced, about }
@@ -116,7 +118,7 @@ private struct AdvancedSettingsView: View {
 
                 if !controller.isDriverLoaded {
                     Button("Show Installation Instructions…") {
-                        if let url = URL(string: "https://github.com/mhadiyusufali/chorus#installing-the-driver") {
+                        if let url = URL(string: "https://github.com/mhadifilms/chorus#installing-the-driver") {
                             NSWorkspace.shared.open(url)
                         }
                     }

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Scripts/build.sh
 #
-# Builds Chorus.app + ChorusAudio.driver with ad-hoc signing. Output in build/.
+# Builds Chorus.app + ChorusAudio.driver with Apple Development signing.
+# Output in build/.
 #
-# Chorus is local-dev-only: ad-hoc signing + SIP disabled. See README for
-# the one-time SIP step. Nothing in this repo targets distribution — no
-# Developer ID, no notarization, no DMG.
+# Chorus is local-dev-only: development certificate, no Developer ID,
+# no notarization, no DMG.
 #
 set -euo pipefail
 
@@ -20,16 +20,25 @@ if [ ! -d "$ROOT/Chorus.xcodeproj" ]; then
     (cd "$ROOT" && xcodegen generate)
 fi
 
-echo "==> Building Chorus (ad-hoc)..."
+TEAM_ID="${DEVELOPMENT_TEAM:-}"
+SIGN_IDENTITY="${CODE_SIGN_IDENTITY:-Apple Development}"
+
+if [ -z "$TEAM_ID" ]; then
+    echo "FAIL: set DEVELOPMENT_TEAM to your Apple Developer team ID." >&2
+    echo "Example: DEVELOPMENT_TEAM=XXXXXXXXXX ./Scripts/build.sh" >&2
+    exit 1
+fi
+
+echo "==> Building Chorus with $SIGN_IDENTITY"
 xcodebuild \
     -project "$ROOT/Chorus.xcodeproj" \
     -scheme Chorus \
     -configuration Release \
     -derivedDataPath "$DERIVED" \
     -destination 'generic/platform=macOS' \
-    CODE_SIGN_IDENTITY="-" \
+    CODE_SIGN_IDENTITY="$SIGN_IDENTITY" \
     CODE_SIGN_STYLE=Manual \
-    DEVELOPMENT_TEAM="" \
+    DEVELOPMENT_TEAM="$TEAM_ID" \
     build \
     | tail -30
 
@@ -51,11 +60,11 @@ rm -rf "$BUILD_DIR/Chorus.app" "$BUILD_DIR/ChorusAudio.driver"
 cp -R "$APP_SRC" "$BUILD_DIR/Chorus.app"
 cp -R "$DRV_BUILT" "$BUILD_DIR/ChorusAudio.driver"
 
-# Belt-and-braces re-sign ad-hoc. xcodebuild already ad-hoc-signed once;
+# Belt-and-braces re-sign. xcodebuild already signed once;
 # this just lets us re-attach the app's entitlements consistently.
-echo "==> Re-signing ad-hoc"
-codesign --force --sign - "$BUILD_DIR/ChorusAudio.driver"
-codesign --force --sign - \
+echo "==> Re-signing with $SIGN_IDENTITY"
+codesign --force --sign "$SIGN_IDENTITY" "$BUILD_DIR/ChorusAudio.driver"
+codesign --force --sign "$SIGN_IDENTITY" \
     --entitlements "$ROOT/Chorus/Chorus.entitlements" \
     "$BUILD_DIR/Chorus.app"
 
@@ -68,4 +77,4 @@ echo "Build complete."
 echo "  app:    $BUILD_DIR/Chorus.app"
 echo "  driver: $BUILD_DIR/ChorusAudio.driver"
 echo
-echo "Next:  sudo ./Scripts/install.sh   (requires SIP disabled — see README)"
+echo "Next:  sudo ./Scripts/install.sh"

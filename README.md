@@ -10,40 +10,21 @@ Chorus is a macOS menu-bar app plus a Core Audio HAL plugin. It does what Apple'
 
 ## Status
 
-Pre-release, local-dev only. No distribution signing, no notarization, no DMG. You build from source on your own machine with ad-hoc signing and run it against a SIP-disabled kernel.
+Pre-release, local-dev only. No Developer ID distribution signing, notarization, or DMG. You build from source on your own machine with an Apple Development certificate.
 
 ## Requirements
 
 - macOS 14 (Sonoma) or later. Built and tested on macOS 26 (Tahoe), Apple Silicon.
 - Xcode 16 or later.
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate the project (`brew install xcodegen`).
-- **SIP disabled.** macOS's AMFI kernel subsystem refuses to load ad-hoc signed HAL plugins when SIP is on. This is a one-time step (see below).
-
-## One-time: disable SIP
-
-This is Apple's documented local-dev path for unsigned HAL plugins ("Sign to Run Locally" + SIP off). Do it once on your development machine.
-
-1. Reboot into Recovery.
-   - **Apple Silicon**: hold the power button until "Loading startup options…" appears, then select **Options**.
-   - **Intel**: hold ⌘R while booting.
-2. From the menu bar pick **Utilities → Terminal** and run:
-   ```bash
-   csrutil disable
-   ```
-3. Reboot normally.
-4. Verify:
-   ```bash
-   csrutil status
-   # → System Integrity Protection status: disabled.
-   ```
-
-If you ever ship a Developer-ID-signed driver later, `csrutil enable` restores full system security — nothing in Chorus depends on SIP being off at runtime.
+- Apple Development signing certificate. Pass your team ID locally with
+  `DEVELOPMENT_TEAM=...`; do not commit personal team IDs.
 
 ## Build
 
 ```bash
 xcodegen generate         # produces Chorus.xcodeproj from project.yml
-./Scripts/build.sh        # builds build/Chorus.app and build/ChorusAudio.driver (ad-hoc)
+./Scripts/build.sh        # builds build/Chorus.app and build/ChorusAudio.driver (Apple Development-signed)
 ```
 
 ## Install

@@ -4,10 +4,8 @@
 # Copies build/ChorusAudio.driver into /Library/Audio/Plug-Ins/HAL/, kicks
 # coreaudiod, and verifies the driver actually loaded.
 #
-# Chorus is ad-hoc signed for local dev. macOS AMFI refuses ad-hoc HAL
-# plugins when SIP is enabled on Apple Silicon, so this install will fail
-# to surface the device unless SIP is disabled. The README has the SIP
-# step — it's a one-time Recovery-mode reboot.
+# Chorus is Apple Development-signed for local dev. If coreaudiod still refuses
+# to load the driver, inspect AMFI/coreaudiod logs for the exact policy failure.
 #
 set -euo pipefail
 
@@ -52,17 +50,12 @@ fi
 cat <<'EOF'
 Installed, but coreaudiod didn't publish the driver.
 
-Almost always this is AMFI refusing an ad-hoc bundle. Check SIP:
+Check the signature and system policy state:
 
+    codesign -dv --verbose=4 build/ChorusAudio.driver
     csrutil status
 
-If SIP is enabled, disable it (one-time, dev-only):
-  1. Reboot to Recovery (Apple Silicon: hold Power until "Options" appears).
-  2. Utilities → Terminal → run: csrutil disable
-  3. Reboot normally.
-  4. sudo ./Scripts/install.sh
-
-Actual error from the kernel, if you want to confirm:
+Actual error from the kernel/coreaudiod:
 
     log show --predicate 'subsystem == "com.apple.coreaudio" \
         || process == "coreaudiod" || process == "amfid"' --last 1m \

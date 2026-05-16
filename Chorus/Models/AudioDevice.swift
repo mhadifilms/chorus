@@ -15,6 +15,7 @@ enum DeviceTransport {
     case hdmi
     case airPlay
     case virtual
+    case aggregate
     case other
 
     init(coreAudioCode: UInt32) {
@@ -27,6 +28,7 @@ enum DeviceTransport {
         case kAudioDeviceTransportTypeHDMI: self = .hdmi
         case kAudioDeviceTransportTypeAirPlay: self = .airPlay
         case kAudioDeviceTransportTypeVirtual: self = .virtual
+        case kAudioDeviceTransportTypeAggregate: self = .aggregate
         default: self = .other
         }
     }
@@ -44,6 +46,20 @@ enum DeviceTransport {
         default: return false
         }
     }
+
+    /// True for devices that aren't "physical outputs a human would recognise
+    /// in the room" — virtual routers (BlackHole, Loom, Zoom, Background
+    /// Music, MS Teams), aggregate devices (Multi-Output, Pro Tools
+    /// Aggregate), or unknown-transport internal plumbing.
+    ///
+    /// Chorus is a "send audio to speakers/headphones" app — surfacing these
+    /// clutter devices next to real outputs just makes the list unreadable.
+    var isVirtualOrAggregate: Bool {
+        switch self {
+        case .virtual, .aggregate: return true
+        default: return false
+        }
+    }
 }
 
 struct AudioDevice: Identifiable, Hashable {
@@ -53,6 +69,8 @@ struct AudioDevice: Identifiable, Hashable {
     var manufacturer: String
     var transport: DeviceTransport
     var nominalSampleRate: Double
+    var outputChannels: Int
+    var isAlive: Bool
     var isOutput: Bool
 
     var isChorusVirtual: Bool { uid == "ChorusVirtualDevice_v1" }

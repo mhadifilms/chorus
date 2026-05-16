@@ -39,12 +39,27 @@ final class DeviceMonitor: ObservableObject {
         var built: [AudioDevice] = []
         built.reserveCapacity(ids.count)
         for id in ids {
-            if let dev = Self.describe(deviceID: id), dev.isOutput {
-                built.append(dev)
-            }
+            guard let dev = Self.describe(deviceID: id) else { continue }
+            if shouldSurface(dev) { built.append(dev) }
         }
         self.devices = built
         self.defaultOutputUID = Self.currentDefaultOutputUID()
+    }
+
+    /// Filters the raw Core Audio device list down to "real outputs a human
+    /// would recognise in the room". Drops: dead devices, non-outputs,
+    /// 0-channel outputs, virtual/aggregate transports, Chorus's own device.
+    ///
+    /// This is why the menu doesn't show BlackHole, Loom, Zoom, MS Teams,
+    /// Background Music, Pro Tools Bridges, etc. — they're other apps'
+    /// routing plumbing, not destinations you'd play to.
+    private func shouldSurface(_ dev: AudioDevice) -> Bool {
+        guard dev.isAlive else { return false }
+        guard dev.isOutput else { return false }
+        guard dev.outputChannels > 0 else { return false }
+        if dev.transport.isVirtualOrAggregate { return false }
+        if dev.isChorusVirtual { return false }
+        return true
     }
 
     // Test seam: Lets tests avoid the live Core Audio scan and drive devices
@@ -191,12 +206,14 @@ final class DeviceMonitor: ObservableObject {
     }
 
     private static func describe(deviceID id: AudioObjectID) -> AudioDevice? {
-        guard isOutputDevice(id) else { return nil }
+        let (isOutput, outChannels) = outputTopology(id)
+        guard isOutput else { return nil }
         let uid = cfStringProperty(id, kAudioDevicePropertyDeviceUID) ?? ""
         let name = cfStringProperty(id, kAudioObjectPropertyName) ?? "Unknown"
         let manu = cfStringProperty(id, kAudioObjectPropertyManufacturer) ?? ""
         let transportRaw = uint32Property(id, kAudioDevicePropertyTransportType) ?? 0
         let rate = float64Property(id, kAudioDevicePropertyNominalSampleRate) ?? 0.0
+        let alive = (uint32Property(id, kAudioDevicePropertyDeviceIsAlive) ?? 0) != 0
         return AudioDevice(
             id: id,
             uid: uid,
@@ -204,19 +221,54 @@ final class DeviceMonitor: ObservableObject {
             manufacturer: manu,
             transport: DeviceTransport(coreAudioCode: transportRaw),
             nominalSampleRate: rate,
+            outputChannels: outChannels,
+            isAlive: alive,
             isOutput: true
         )
     }
 
-    private static func isOutputDevice(_ id: AudioObjectID) -> Bool {
-        var addr = AudioObjectPropertyAddress(
+    /// Returns (hasOutputStream, channelCount). A device with
+    /// `hasOutputStream == true` but `channelCount == 0` is a placeholder
+    /// with no actual playback capability (we drop those).
+    private static func outputTopology(_ id: AudioObjectID) -> (Bool, Int) {
+        var streamsAddr = AudioObjectPropertyAddress(
             mSelector: kAudioDevicePropertyStreams,
             mScope: kAudioDevicePropertyScopeOutput,
             mElement: kAudioObjectPropertyElementMain
         )
-        var size: UInt32 = 0
-        guard AudioObjectGetPropertyDataSize(id, &addr, 0, nil, &size) == noErr else { return false }
-        return size > 0
+        var streamsSize: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(id, &streamsAddr, 0, nil, &streamsSize) == noErr,
+              streamsSize > 0 else {
+            return (false, 0)
+        }
+
+        // Sum channels across output streams via the config layout.
+        var cfgAddr = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyStreamConfiguration,
+            mScope: kAudioDevicePropertyScopeOutput,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        var cfgSize: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(id, &cfgAddr, 0, nil, &cfgSize) == noErr,
+              cfgSize > 0 else {
+            return (true, 0)
+        }
+        let buffer = UnsafeMutableRawPointer.allocate(
+            byteCount: Int(cfgSize),
+            alignment: MemoryLayout<AudioBufferList>.alignment
+        )
+        defer { buffer.deallocate() }
+        guard AudioObjectGetPropertyData(id, &cfgAddr, 0, nil, &cfgSize, buffer) == noErr else {
+            return (true, 0)
+        }
+        let bufferList = UnsafeMutableAudioBufferListPointer(
+            buffer.assumingMemoryBound(to: AudioBufferList.self)
+        )
+        var channels = 0
+        for i in 0..<bufferList.count {
+            channels += Int(bufferList[i].mNumberChannels)
+        }
+        return (true, channels)
     }
 
     private static func currentDefaultOutputUID() -> String? {

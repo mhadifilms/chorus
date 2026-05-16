@@ -1,11 +1,23 @@
 // App.swift
 //
-// Chorus menu-bar app entry point.
+// Chorus app entry point. Three SwiftUI scenes wired off one
+// SessionController:
 //
-// Archetype: menu-bar. LSUIElement=true (no Dock icon, no application
-// menu bar). The popover driven by MenuBarExtra is the primary surface.
-// Settings (⌘,) and About each get their own windows; keyboard shortcuts
-// flow through .commands so they work whether or not the popover is open.
+//   * MainWindow      — primary app surface with full device list, per-device
+//                       gains, Start/Stop, and the master volume strip.
+//   * MenuBarExtra    — menu-bar quick controls (status, vol/mute, Start/Stop,
+//                       "Open Chorus…", Quit).
+//   * Settings        — standard Mac preferences (⌘,): General / Advanced /
+//                       About.
+//
+// Activation archetype: hybrid. Info.plist keeps LSUIElement=true so the app
+// starts as an .accessory (no Dock, no top menu bar). When a window opens
+// we promote to .regular and get the full Mac-app chrome; when the last
+// window closes we drop back to .accessory and live quietly in the menu
+// bar. See ChorusAppActivation.
+//
+// Keyboard shortcuts flow through .commands so they work from whichever
+// surface is key (menu popover or window).
 
 import SwiftUI
 import os
@@ -20,6 +32,16 @@ struct ChorusApp: App {
     }()
 
     var body: some Scene {
+        Window("Chorus", id: "main") {
+            MainWindow()
+                .environmentObject(sessionController)
+        }
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 560, height: 620)
+        .commands {
+            ChorusCommands(controller: sessionController)
+        }
+
         MenuBarExtra {
             MenuContent()
                 .environmentObject(sessionController)
@@ -30,9 +52,6 @@ struct ChorusApp: App {
             )
         }
         .menuBarExtraStyle(.window)
-        .commands {
-            ChorusCommands(controller: sessionController)
-        }
 
         Settings {
             SettingsView()
@@ -43,11 +62,9 @@ struct ChorusApp: App {
 
 // MARK: - Menu bar label
 
-/// Dynamic menu-bar label. SF Symbol flips between two states with
-/// hierarchical rendering (adapts to light/dark + Increased Contrast
-/// automatically). An optional pending-reconnect badge is surfaced via
-/// `.symbolRenderingMode(.hierarchical)` rather than a custom overlay so
-/// it behaves correctly in menu-bar tinting.
+/// Dynamic menu-bar icon. Switches between an idle (speaker-with-bubble)
+/// and active (radiating waves) SF Symbol and carries an a11y label that
+/// includes the active member count.
 struct MenuBarLabel: View {
     let isRunning: Bool
     let memberCount: Int
@@ -69,18 +86,25 @@ struct MenuBarLabel: View {
 
 // MARK: - Commands
 
-/// Keyboard shortcuts + menu items exposed through the system menu bar
-/// *when the app is focused*. For a LSUIElement app these surface only
-/// as keyboard shortcuts, but doing this via .commands is still the
-/// Mac-native path — it keeps every primary action keyboard-reachable
-/// and discoverable through menu plumbing if we ever drop LSUIElement.
+/// App-wide commands. Live under the standard Mac menu bar whenever the
+/// app is .regular (see ChorusAppActivation) and also register keyboard
+/// shortcuts that work from every surface.
 struct ChorusCommands: Commands {
     @ObservedObject var controller: SessionController
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
-        // Replace the default "New" item with a no-op; Chorus has no
-        // document model. Removing it is the Mac-correct move.
+        // Chorus has no document model; strip "New".
         CommandGroup(replacing: .newItem) { }
+
+        // Make "Show Chorus" reachable via ⌘0 from anywhere.
+        CommandGroup(after: .windowArrangement) {
+            Button("Chorus") {
+                openWindow(id: "main")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            .keyboardShortcut("0", modifiers: [.command])
+        }
 
         CommandMenu("Session") {
             Button(controller.session.isRunning ? "Stop Session" : "Start Session") {
@@ -105,7 +129,7 @@ struct ChorusCommands: Commands {
 
         CommandGroup(replacing: .help) {
             Button("Chorus Help") {
-                if let url = URL(string: "https://github.com/mhadiyusufali/chorus") {
+                if let url = URL(string: "https://github.com/mhadifilms/chorus") {
                     NSWorkspace.shared.open(url)
                 }
             }

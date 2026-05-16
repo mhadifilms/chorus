@@ -33,6 +33,8 @@ final class EdgeCaseTests: XCTestCase {
                     manufacturer: "Apple",
                     transport: transport,
                     nominalSampleRate: rate,
+                    outputChannels: 2,
+                    isAlive: true,
                     isOutput: true)
     }
 

@@ -37,9 +37,9 @@ struct AboutView: View {
                 .padding(.horizontal, 32)
 
             HStack(spacing: 18) {
-                Link("GitHub", destination: URL(string: "https://github.com/mhadiyusufali/chorus")!)
-                Link("License", destination: URL(string: "https://github.com/mhadiyusufali/chorus/blob/main/LICENSE")!)
-                Link("Report an issue", destination: URL(string: "https://github.com/mhadiyusufali/chorus/issues/new")!)
+                Link("GitHub", destination: URL(string: "https://github.com/mhadifilms/chorus")!)
+                Link("License", destination: URL(string: "https://github.com/mhadifilms/chorus/blob/main/LICENSE")!)
+                Link("Report an issue", destination: URL(string: "https://github.com/mhadifilms/chorus/issues/new")!)
             }
             .font(.callout)
 

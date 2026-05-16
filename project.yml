@@ -21,10 +21,10 @@ settings:
     SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
     CLANG_CXX_LANGUAGE_STANDARD: "c++17"
     CLANG_CXX_LIBRARY: "libc++"
-    # Ad-hoc local-dev signing. Loading the driver requires SIP disabled;
-    # see README. No Developer ID / notarization plumbing in this repo.
+    # Local development signing. Pass DEVELOPMENT_TEAM from your shell or
+    # Xcode account; do not commit personal team IDs to this public repo.
     CODE_SIGN_STYLE: Manual
-    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_IDENTITY: "Apple Development"
 
 targets:
 
@@ -45,8 +45,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: so.sync.Chorus
-        # Hardened runtime is incompatible with ad-hoc signing; Xcode
-        # silently disables it either way, but we spell it out.
         ENABLE_HARDENED_RUNTIME: NO
         CODE_SIGN_ENTITLEMENTS: Chorus/Chorus.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Chorus/Chorus-Bridging-Header.h

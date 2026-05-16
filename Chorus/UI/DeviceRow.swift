@@ -198,14 +198,14 @@ struct DeviceRow: View {
 
     private var iconName: String {
         switch device.transport {
-        case .builtIn:            return "laptopcomputer"
+        case .builtIn:                 return "laptopcomputer"
         case .bluetooth,
-             .bluetoothLE:        return device.isAirPodsFamily ? "airpods" : "headphones"
-        case .usb:                return "cable.connector"
-        case .hdmi, .displayPort: return "tv"
-        case .airPlay:            return "airplayaudio"
-        case .virtual:            return "waveform"
-        case .other:              return "speaker.wave.2"
+             .bluetoothLE:             return device.isAirPodsFamily ? "airpods" : "headphones"
+        case .usb:                     return "cable.connector"
+        case .hdmi, .displayPort:      return "tv"
+        case .airPlay:                 return "airplayaudio"
+        case .virtual, .aggregate:     return "waveform"
+        case .other:                   return "speaker.wave.2"
         }
     }
 
@@ -227,6 +227,7 @@ struct DeviceRow: View {
         case .displayPort: parts.append("DisplayPort")
         case .airPlay:     parts.append("AirPlay")
         case .virtual:     parts.append("Virtual")
+        case .aggregate:   parts.append("Aggregate")
         case .other:       parts.append("Other")
         }
         if device.isInHFPMode { parts.append("headset mode") }
